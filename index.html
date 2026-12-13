@@ -195,7 +195,9 @@ function render() {
   document.getElementById("summaryNumbers").textContent=selected.size?[...selected].sort((a,b)=>+a-+b).join(", "):"ninguno";
   document.getElementById("totalPrice").textContent=money(selected.size*PRICE_PER_NUMBER);
   const btn=document.getElementById("reserveButton");
-  btn.disabled=selected.size===0 || !APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("PEGAR_AQUI");
+  // El formulario puede abrirse incluso al probar el archivo localmente.
+  // La URL del backend solo es necesaria al enviar la reserva.
+  btn.disabled=selected.size===0;
   btn.classList.toggle("disabled",btn.disabled);
 }
 function openReservation(){
@@ -205,6 +207,10 @@ function openReservation(){
   document.getElementById("reservationModal").classList.add("open");
 }
 function submitReservation(){
+  if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes("PEGAR_AQUI")) {
+    document.getElementById("reservationStatus").textContent="El formulario funciona, pero falta configurar la URL de Apps Script para enviar la reserva.";
+    return;
+  }
   const name=document.getElementById("buyerName").value.trim();
   const phone=document.getElementById("buyerPhone").value.trim();
   const numbers=[...selected].sort((a,b)=>+a-+b);
