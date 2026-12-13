@@ -246,40 +246,6 @@ document.getElementById("cancelReservation").addEventListener("click",()=>docume
 document.getElementById("confirmReservation").addEventListener("click",submitReservation);
 const adminShortcut=document.createElement("a");adminShortcut.href=APPS_SCRIPT_URL.includes("PEGAR_AQUI")?"#":APPS_SCRIPT_URL+"?action=admin";adminShortcut.textContent=" ⚙️";adminShortcut.title="Administración";adminShortcut.style.cssText="text-decoration:none;opacity:.65;margin-left:6px";document.querySelector("footer").appendChild(adminShortcut);
 loadPublicData();setInterval(loadPublicData,20000);
-function money(value) { return "$" + value.toLocaleString("es-AR"); }
-
-document.getElementById("filterButton").addEventListener("click", () => {
-  onlyAvailable = !onlyAvailable;
-  document.getElementById("filterButton").textContent = onlyAvailable ? "Mostrar todos" : "Mostrar solo disponibles";
-  render();
-});
-document.getElementById("copyAlias").addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(ALIAS);
-    document.getElementById("copyAlias").textContent = "✓ Copiado";
-  } catch {
-    document.getElementById("copyAlias").textContent = ALIAS;
-  }
-});
-
-/* Acceso administrativo discreto: configurá ADMIN_WEB_APP_URL en el HTML. */
-const adminUrl = "PEGAR_AQUI_URL_WEB_APP";
-const adminShortcut = document.createElement("a");
-adminShortcut.href = adminUrl.includes("PEGAR_AQUI") ? "#" : adminUrl + "?action=admin";
-adminShortcut.textContent = " ⚙️";
-adminShortcut.title = "Acceso de administración";
-adminShortcut.style.cssText = "text-decoration:none;opacity:.65;margin-left:6px";
-adminShortcut.addEventListener("click", (event) => {
-  if (adminUrl.includes("PEGAR_AQUI")) {
-    event.preventDefault();
-    alert("Primero configurá la URL de la aplicación web de Apps Script.");
-  }
-});
-document.querySelector("footer").appendChild(adminShortcut);
-
-loadPublicData();
-/* Refresca el estado público cada 30 segundos. */
-setInterval(loadPublicData, 30000);
 </script>
 </body>
 </html>
