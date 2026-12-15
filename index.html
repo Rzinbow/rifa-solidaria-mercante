@@ -89,7 +89,7 @@ footer{text-align:center;font-size:.68rem;font-weight:900;margin-top:20px}
   </section>
 
   <section class="price-grid">
-    <div class="price"><small>1 NÚMERO</small><strong>$2.500</strong></div>
+    <div class="price"><small>1 NÚMERO</small><strong>$3.000</strong></div>
     <div class="price highlight"><small>2 NÚMEROS</small><strong>$5.000</strong></div>
   </section>
 
@@ -122,7 +122,7 @@ footer{text-align:center;font-size:.68rem;font-weight:900;margin-top:20px}
   <div class="modal">
     <h3 id="modalTitle">Reservá tus números</h3>
     <p id="modalNumbers"></p>
-    <p>La reserva dura <strong>15 minutos</strong>. Luego de reservar, vas a poder transferir al alias y enviar el comprobante por WhatsApp. La venta queda confirmada cuando la organización verifica el pago.</p>
+    <p>La reserva no vence automáticamente. Luego de reservar, transferí al alias y enviá el comprobante por WhatsApp. La organización confirmará la compra cuando verifique el pago.</p>
     <label for="buyerName">Nombre y apellido</label><input id="buyerName" maxlength="80" autocomplete="name" required>
     <label for="buyerPhone">WhatsApp de contacto</label><input id="buyerPhone" maxlength="25" autocomplete="tel" placeholder="Código de área + número" required>
     <div class="modal-actions"><button class="secondary" id="cancelReservation" type="button">Volver</button><button class="primary" id="confirmReservation" type="button">Confirmar reserva</button></div>
@@ -135,14 +135,13 @@ footer{text-align:center;font-size:.68rem;font-weight:900;margin-top:20px}
  * CONFIGURACIÓN
  * 1) Después de desplegar Apps Script como aplicación web, pegá aquí la URL
  *    terminada en /exec.
- * 2) La página consulta únicamente los números ocupados. No publica nombres
- *    de compradores en la vista pública.
+ * 2) La página consulta estados y muestra el nombre solo cuando la venta fue confirmada.
  */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwDf8cFpmm1CXE_jnGBv6DWXJyhKwoaScCb2y5AQlRSmP-waMa81qiByHhLJoJAvlQO/exec";
+const APPS_SCRIPT_URL = "PEGAR_URL_WEB_APP_AQUI";
 const WHATSAPP_NUMBER = "5491125634669";
-const PRICE_PER_NUMBER = 2500;
+const PRICE_SINGLE = 3000;
+const PRICE_PAIR = 5000;
 const ALIAS = "mercantesolidario";
-const RESERVATION_MINUTES = 15;
 
 const grid = document.getElementById("numberGrid");
 const selected = new Set();
@@ -183,7 +182,8 @@ function render() {
     button.setAttribute("aria-label",`Número ${n}: ${status==="available"?(selected.has(n)?"seleccionado":"disponible"):status==="reserved"?"reservado":"vendido"}`);
     const number=document.createElement("span"); number.className="num"; number.textContent=n;
     const owner=document.createElement("span"); owner.className="owner";
-    owner.textContent=status==="sold"?"Vendido":status==="reserved"?"Reservado":selected.has(n)?"Seleccionado":"Elegir";
+    owner.textContent=status==="sold"?(state.name||"Vendido"):status==="reserved"?"Reservado":selected.has(n)?"Seleccionado":"Elegir";
+    if(status==="sold" && state.name) owner.title=state.name;
     button.append(number,owner);
     if(status==="available") button.addEventListener("click",()=>{selected.has(n)?selected.delete(n):selected.add(n);render();});
     grid.appendChild(button);
@@ -193,7 +193,7 @@ function render() {
   document.getElementById("soldCount").textContent=sold;
   document.getElementById("summaryCount").textContent=selected.size;
   document.getElementById("summaryNumbers").textContent=selected.size?[...selected].sort((a,b)=>+a-+b).join(", "):"ninguno";
-  document.getElementById("totalPrice").textContent=money(selected.size*PRICE_PER_NUMBER);
+  document.getElementById("totalPrice").textContent=money(priceForCount(selected.size));
   const btn=document.getElementById("reserveButton");
   // El formulario puede abrirse incluso al probar el archivo localmente.
   // La URL del backend solo es necesaria al enviar la reserva.
@@ -202,7 +202,7 @@ function render() {
 }
 function openReservation(){
   const numbers=[...selected].sort((a,b)=>+a-+b);
-  document.getElementById("modalNumbers").textContent=`Números: ${numbers.join(", ")} · Total: ${money(numbers.length*PRICE_PER_NUMBER)}`;
+  document.getElementById("modalNumbers").textContent=`Números: ${numbers.join(", ")} · Total: ${money(priceForCount(numbers.length))}`;
   document.getElementById("reservationStatus").textContent="";
   document.getElementById("reservationModal").classList.add("open");
 }
@@ -235,7 +235,7 @@ function submitReservation(){
         const url=`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
         document.getElementById("reservationStatus").textContent="";
         window.open(url,"_blank","noopener");
-        alert(`¡Reserva creada! Código: ${result.reservationId}\nTenés 15 minutos para realizar el pago y enviar el comprobante por WhatsApp.`);
+        alert(`¡Reserva creada! Código: ${result.reservationId}\nTu reserva queda activa hasta que la organización la confirme o la libere. Transferí y enviá el comprobante por WhatsApp.`);
         btn.disabled=false;
       } else if(result && result.status==="error"){
         clearInterval(poll);document.getElementById("reservationStatus").textContent=result.message||"No se pudo crear la reserva.";btn.disabled=false;loadPublicData();
@@ -244,6 +244,7 @@ function submitReservation(){
     if(attempts>=12){clearInterval(poll);document.getElementById("reservationStatus").textContent="No recibimos confirmación. Actualizá la página y revisá si los números siguen disponibles.";btn.disabled=false;}
   },1500);
 }
+function priceForCount(count){return Math.floor(count/2)*PRICE_PAIR+(count%2)*PRICE_SINGLE;}
 function money(value){return "$"+value.toLocaleString("es-AR");}
 document.getElementById("filterButton").addEventListener("click",()=>{onlyAvailable=!onlyAvailable;document.getElementById("filterButton").textContent=onlyAvailable?"Mostrar todos":"Mostrar solo disponibles";render();});
 document.getElementById("copyAlias").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(ALIAS);document.getElementById("copyAlias").textContent="✓ Copiado";}catch{document.getElementById("copyAlias").textContent=ALIAS;}});
