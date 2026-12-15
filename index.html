@@ -137,8 +137,8 @@ footer{text-align:center;font-size:.68rem;font-weight:900;margin-top:20px}
  *    terminada en /exec.
  * 2) La página consulta estados y muestra el nombre solo cuando la venta fue confirmada.
  */
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwLjd98wrYJoFgyt1vSUGEWXPoJxEYOxDpQ9bKzldgP67k9H1LlH0IyeE9YEOgMUowU/exec";
-const WHATSAPP_NUMBER = "5491125634669";
+const APPS_SCRIPT_URL = "PEGAR_URL_WEB_APP_AQUI";
+const WHATSAPP_NUMBER = "1125634669";
 const PRICE_SINGLE = 3000;
 const PRICE_PAIR = 5000;
 const ALIAS = "mercantesolidario";
@@ -149,6 +149,7 @@ let onlyAvailable = false;
 let NUMBER_STATE = {};
 let currentReservation = null;
 let requestId = "";
+let whatsappTab = null;
 
 function jsonp(params, onSuccess, onError) {
   const callback = "rifaCb_" + Math.random().toString(36).slice(2);
@@ -216,6 +217,9 @@ function submitReservation(){
   const numbers=[...selected].sort((a,b)=>+a-+b);
   if(name.length<2 || phone.length<6){document.getElementById("reservationStatus").textContent="Completá tu nombre y un WhatsApp válido.";return;}
   if(!numbers.length)return;
+  // Abrimos la pestaña durante el clic del usuario. Si esperamos la respuesta
+  // del servidor, el navegador puede bloquear la apertura de WhatsApp.
+  whatsappTab = window.open("about:blank", "_blank");
   const btn=document.getElementById("confirmReservation");btn.disabled=true;
   document.getElementById("reservationStatus").textContent="Enviando solicitud...";
   requestId=crypto.randomUUID ? crypto.randomUUID() : String(Date.now())+Math.random().toString(36).slice(2);
@@ -233,15 +237,29 @@ function submitReservation(){
         render();loadPublicData();
         const msg=`¡Hola! Acabo de reservar los números ${result.numbers.join(", ")} por un total de ${money(result.total)} para la Rifa Solidaria por el Hospital Mercante. Mi código de reserva es ${result.reservationId}. Voy a transferir al alias ${ALIAS} y enviar el comprobante.`;
         const url=`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
-        document.getElementById("reservationStatus").textContent="";
-        window.open(url,"_blank","noopener");
-        alert(`¡Reserva creada! Código: ${result.reservationId}\nTu reserva queda activa hasta que la organización la confirme o la libere. Transferí y enviá el comprobante por WhatsApp.`);
+        if (whatsappTab && !whatsappTab.closed) {
+          whatsappTab.location.href = url;
+          whatsappTab.focus();
+          document.getElementById("reservationStatus").textContent="";
+          document.getElementById("reservationModal").classList.remove("open");
+          alert(`¡Reserva creada! Código: ${result.reservationId}\nSe abrió WhatsApp con el mensaje preparado. Revisalo y pulsá Enviar.`);
+        } else {
+          const status = document.getElementById("reservationStatus");
+          status.textContent = `Reserva ${result.reservationId} creada. El navegador bloqueó la apertura automática. `;
+          const link = document.createElement("a");
+          link.href = url;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.textContent = "Abrir WhatsApp con el mensaje";
+          link.style.fontWeight = "900";
+          status.appendChild(link);
+        }
         btn.disabled=false;
       } else if(result && result.status==="error"){
-        clearInterval(poll);document.getElementById("reservationStatus").textContent=result.message||"No se pudo crear la reserva.";btn.disabled=false;loadPublicData();
+        clearInterval(poll);if(whatsappTab&&!whatsappTab.closed)whatsappTab.close();document.getElementById("reservationStatus").textContent=result.message||"No se pudo crear la reserva.";btn.disabled=false;loadPublicData();
       }
     },()=>{});
-    if(attempts>=12){clearInterval(poll);document.getElementById("reservationStatus").textContent="No recibimos confirmación. Actualizá la página y revisá si los números siguen disponibles.";btn.disabled=false;}
+    if(attempts>=12){clearInterval(poll);if(whatsappTab&&!whatsappTab.closed)whatsappTab.close();document.getElementById("reservationStatus").textContent="No recibimos confirmación. Actualizá la página y revisá si los números siguen disponibles.";btn.disabled=false;}
   },1500);
 }
 function priceForCount(count){return Math.floor(count/2)*PRICE_PAIR+(count%2)*PRICE_SINGLE;}
